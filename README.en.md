@@ -86,7 +86,14 @@ pip install -r requirements.txt
 python main.py
 ```
 
-4. *Building the EXE* (Nuitka, `--onefile` mode)
+4. *Build a standalone EXE* (with PyInstaller):
+```bash
+pip install pyinstaller
+
+python -m PyInstaller --noconfirm --onefile --windowed --name MitaStickers --icon assets/icon.ico --add-data "assets;assets" --add-data "locales;locales" main.py
+```
+
+- *Building the EXE* (Nuitka, `--onefile` mode)
 ```bash
 pip install nuitka
 

@@ -86,7 +86,14 @@ pip install -r requirements.txt
 python main.py
 ```
 
-4. *Сборка EXE* (Nuitka, режим `--onefile`)
+4. *Полный EXE* (PyInstaller)
+```bash
+pip install pyinstaller
+
+python -m PyInstaller --noconfirm --onefile --windowed --name MitaStickers --icon assets/icon.ico --add-data "assets;assets" --add-data "locales;locales" main.py
+```
+
+- *Сборка EXE* (Nuitka, режим `--onefile`)
 ```bash
 pip install nuitka
 
