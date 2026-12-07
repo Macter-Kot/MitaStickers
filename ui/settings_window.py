@@ -260,8 +260,26 @@ class SettingsWindow(tk.Toplevel):
         settings.set_value("time_format", value)
 
     def _toggle_autostart(self):
-        self.autostart_enabled = not self.autostart_enabled
+        # Применяем изменение сразу, чтобы настройка не терялась при закрытии окна
+        desired = not self.autostart_enabled
+        if desired:
+            ok = autostart.add_to_startup()
+        else:
+            ok = autostart.remove_from_startup()
+
+        if not ok:
+            self._show_autostart_error()
+
+        # Синхронизируем состояние с реальным содержимым реестра
+        self.autostart_enabled = autostart.is_in_startup()
         self._update_toggle()
+
+    def _show_autostart_error(self):
+        detail = autostart.get_last_error()
+        message = _("Не удалось изменить автозагрузку. Подробности в файле autostart.log.")
+        if detail:
+            message = "{}\n\n{}".format(message, detail.splitlines()[0])
+        messagebox.showerror(_("Ошибка"), message, parent=self)
 
     def _update_toggle(self):
         t = self.theme
@@ -313,16 +331,17 @@ class SettingsWindow(tk.Toplevel):
 
     # ---------- действия ----------
     def _save(self):
-        try:
-            if self.autostart_enabled:
-                autostart.add_to_startup()
-            else:
-                autostart.remove_from_startup()
-        except Exception:
-            pass
+        if self.autostart_enabled:
+            ok = autostart.add_to_startup()
+        else:
+            ok = autostart.remove_from_startup()
+
+        if not ok:
+            self._show_autostart_error()
+            return
 
         current = settings.load_settings()
-        current["autostart"] = bool(self.autostart_enabled)
+        current["autostart"] = bool(autostart.is_in_startup())
         settings.save_settings(current)
         self.destroy()
 

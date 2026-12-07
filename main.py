@@ -51,6 +51,10 @@ def ask_autostart_on_first_run(root):
 def main():
     storage.load_stickers()
 
+    if storage.FROZEN:
+        # Диагностика автозапуска: пишем окружение и итоговую команду в autostart.log
+        autostart.log_debug_info()
+
     root = tk.Tk()
     root.title("MitaStickers")
     root.withdraw()

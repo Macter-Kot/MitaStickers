@@ -73,6 +73,7 @@
   "{} и {}": "{} and {}",
   "Неверный формат. Ожидается: {}": "Invalid format. Expected: {}",
   "Поддержать автора - перевод на": "Support the author - pay via",
+  "Не удалось изменить автозагрузку. Подробности в файле autostart.log.": "Failed to change autostart. See autostart.log for details.",
 
   "ПРОСРОЧЕНО": "OVERDUE",
   "НАПОМИНАНИЕ": "REMINDER",
