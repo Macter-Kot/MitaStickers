@@ -3,7 +3,7 @@ import os
 
 from core import storage
 
-SETTINGS_FILE = os.path.join(storage.DATA_DIR, "settings.json")
+SETTINGS_FILE = storage.SETTINGS_FILE
 
 DEFAULTS = {
     "first_run_prompted": False,

@@ -15,10 +15,11 @@ DEFAULT_PLACEHOLDER = "assets/default_placeholder.png"
 
 
 def get_resource_path(relative_path):
-    """Абсолютный путь к ресурсу — работает и в обычном режиме, и в PyInstaller.
+    """Абсолютный путь к ресурсу — работает и в исходниках, и в собранном exe.
 
-    В собранном .exe ресурсы лежат во временной папке sys._MEIPASS, в исходниках
-    — в корне проекта. За это отвечает storage.RESOURCE_DIR.
+    Для PyInstaller это sys._MEIPASS, для Nuitka --onefile — временная папка
+    распаковки, для запуска из исходников — корень проекта.
+    Всё это уже учтено в storage.RESOURCE_DIR.
     """
     if os.path.isabs(relative_path):
         return relative_path

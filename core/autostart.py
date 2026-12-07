@@ -1,12 +1,15 @@
 import os
 import sys
 
+from core import storage
+
 APP_NAME = "MitaStickers"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
 def _get_command():
-    if getattr(sys, "frozen", False):
+    # В собранном exe (PyInstaller или Nuitka) достаточно пути к самому exe
+    if storage.FROZEN:
         return '"{}"'.format(sys.executable)
     script = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "main.py"))
     return '"{}" "{}"'.format(sys.executable, script)

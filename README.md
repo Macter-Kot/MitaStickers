@@ -86,11 +86,20 @@ pip install -r requirements.txt
 python main.py
 ```
 
-4. *Полный EXE* (PyInstaller)
+4. *Сборка EXE* (Nuitka, режим `--onefile`)
 ```bash
-pip install pyinstaller
+pip install nuitka
 
-python -m PyInstaller --noconfirm --onefile --windowed --name MitaStickers --icon assets/icon.ico --add-data "assets;assets" --add-data "locales;locales" main.py
+python -m nuitka --onefile --remove-output --windows-console-mode=disable ^
+  --enable-plugin=tk-inter ^
+  --include-package=pystray --include-package=PIL --include-package=dateutil ^
+  --include-data-dir=assets=assets ^
+  --include-data-dir=locales=locales ^
+  --windows-icon-from-ico=assets/icon.ico ^
+  --company-name="MitaStickers" --product-name="MitaStickers" ^
+  --file-version=0.1.2 --product-version=0.1.2 ^
+  --output-dir=dist ^
+  main.py
 ```
 
 ## 👉 Посмотреть структуру проекта:

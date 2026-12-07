@@ -1,6 +1,7 @@
 import calendar
 import json
 import os
+import shutil
 import sys
 from datetime import datetime, timedelta
 
@@ -11,26 +12,74 @@ except ImportError:  # pragma: no cover
 
 APP_NAME = "MitaStickers"
 
-# Собранный PyInstaller EXE распаковывает ресурсы во временную папку sys._MEIPASS
-FROZEN = bool(getattr(sys, "frozen", False))
 
-# Корень исходников/проекта (в EXE это временная папка _MEIPASS)
-PROJECT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+def _is_compiled():
+    """True, если код запущен из собранного exe (PyInstaller или Nuitka)."""
+    if getattr(sys, "frozen", False):  # PyInstaller
+        return True
+    if "__compiled__" in globals():  # Nuitka
+        return True
+    # Nuitka также помечает модуль атрибутом __compiled__
+    return hasattr(sys.modules.get(__name__), "__compiled__")
+
+
+FROZEN = _is_compiled()
+
+# Каталог, где лежит этот файл (в onefile-сборке это временная папка распаковки).
+THIS_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Корень исходников/проекта. В Nuitka --onefile это корень временной папки,
+# куда распакованы ресурсы; в режиме разработки — корень проекта.
+PROJECT_DIR = os.path.abspath(os.path.join(THIS_DIR, ".."))
+
+
+def _find_resource_dir():
+    """Ищет папку, в которой лежат ресурсы (assets/, locales/).
+
+    Поддерживает:
+      * PyInstaller (sys._MEIPASS);
+      * Nuitka --onefile / --standalone (ресурсы рядом с распакованными модулями);
+      * запуск из исходников;
+      * ресурсы рядом с exe (портативная сборка).
+    """
+    candidates = []
+
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(meipass)
+
+    candidates.append(PROJECT_DIR)
+    candidates.append(THIS_DIR)
+
+    exe = getattr(sys, "executable", None)
+    if exe:
+        candidates.append(os.path.dirname(os.path.abspath(exe)))
+
+    for base in candidates:
+        if base and os.path.isdir(os.path.join(base, "assets")):
+            return base
+
+    return candidates[0] if candidates else PROJECT_DIR
+
 
 # Папка только для чтения с ресурсами (assets, locales).
-# В EXE — _MEIPASS, в режиме разработки — корень проекта.
-RESOURCE_DIR = getattr(sys, "_MEIPASS", None) or PROJECT_DIR
+RESOURCE_DIR = _find_resource_dir()
 
-# BASE_DIR оставлен для совместимости: это корень ресурсов/проекта.
+# BASE_DIR оставлен для совместимости.
 BASE_DIR = PROJECT_DIR
 
-# Папка пользовательских данных (для записи):
-#   EXE        -> %LOCALAPPDATA%\MitaStickers
-#   разработка -> <корень проекта>
+# Папка пользовательских данных (для записи) — всегда постоянная:
+#   собранный exe -> %LOCALAPPDATA%\MitaStickers
+#   разработка    -> <корень проекта>/data
+def _user_data_dir():
+    local = os.environ.get("LOCALAPPDATA")
+    if not local:
+        local = os.path.join(os.path.expanduser("~"), "AppData", "Local")
+    return os.path.join(local, APP_NAME)
+
+
 if FROZEN:
-    USER_DIR = os.path.join(
-        os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), APP_NAME
-    )
+    USER_DIR = _user_data_dir()
     DATA_DIR = USER_DIR
 else:
     USER_DIR = PROJECT_DIR
@@ -38,6 +87,50 @@ else:
 
 IMAGES_DIR = os.path.join(DATA_DIR, "images")
 DATA_FILE = os.path.join(DATA_DIR, "stickers.json")
+SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
+
+
+def _migrate_legacy_data():
+    """Одноразовый перенос данных из старой портативной папки data/ рядом с exe."""
+    if not FROZEN or os.path.exists(DATA_FILE):
+        return
+
+    candidates = []
+    exe = getattr(sys, "executable", None)
+    if exe:
+        candidates.append(os.path.join(os.path.dirname(os.path.abspath(exe)), "data"))
+    try:
+        candidates.append(os.path.join(os.getcwd(), "data"))
+    except OSError:
+        pass
+
+    for source in candidates:
+        try:
+            if os.path.abspath(source) == os.path.abspath(DATA_DIR):
+                continue
+        except OSError:
+            continue
+
+        has_files = any(
+            os.path.exists(os.path.join(source, name))
+            for name in ("stickers.json", "settings.json")
+        )
+        if not has_files:
+            continue
+
+        try:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            for name in ("stickers.json", "settings.json"):
+                src_file = os.path.join(source, name)
+                if os.path.exists(src_file):
+                    shutil.copy2(src_file, os.path.join(DATA_DIR, name))
+            src_images = os.path.join(source, "images")
+            if os.path.isdir(src_images):
+                shutil.copytree(src_images, IMAGES_DIR, dirs_exist_ok=True)
+        except OSError:
+            pass
+        return
+
 
 DATETIME_FORMAT = "%Y-%m-%d %H:%M"
 
@@ -65,6 +158,7 @@ REPEAT_VALUES = (
 def ensure_dirs():
     os.makedirs(DATA_DIR, exist_ok=True)
     os.makedirs(IMAGES_DIR, exist_ok=True)
+    _migrate_legacy_data()
 
 
 def load_stickers():
