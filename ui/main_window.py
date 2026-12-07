@@ -274,34 +274,100 @@ class MainWindow(tk.Toplevel):
         ).pack(side="left")
 
         # Ненавязчивая ссылка-кнопка поддержки автора
-        self._heart_photo = self._load_heart(16)
-        self._heart_photo_hover = self._load_heart(20)
+        self._heart_photo = self._load_asset_image("assets/support_heart.png", 16)
+        self._heart_photo_hover = self._load_asset_image("assets/support_heart.png", 20)
+        self._money_photo = self._load_asset_image("assets/money.png", 16)
+        self._money_photo_hover = self._load_asset_image("assets/money.png", 20)
+        self._support_leave_job = None
+
+        support = tk.Frame(body, bg=t["bg_main"], cursor="hand2")
+        support.grid(row=9, column=0, columnspan=3, sticky="e", pady=(8, 0))
+
+        parts = []
+        self._support_heart_label = None
+        self._support_money_label = None
 
         if self._heart_photo is not None:
-            support = tk.Label(
-                body, text="  " + _("Поддержать автора"), image=self._heart_photo, compound="left",
-                bg=t["bg_main"], fg=t["muted"], font=(FONT, 9), cursor="hand2",
+            self._support_heart_label = tk.Label(
+                support, image=self._heart_photo, bg=t["bg_main"], cursor="hand2",
             )
-        else:
-            support = tk.Label(
-                body, text="\u2764\ufe0f " + _("Поддержать автора"),
-                bg=t["bg_main"], fg=t["muted"], font=(FONT, 9), cursor="hand2",
+            self._support_heart_label.pack(side="left", padx=(0, 2))
+            parts.append(self._support_heart_label)
+
+        support_text = _("Поддержать автора - перевод на")
+        if self._heart_photo is None:
+            support_text = "\u2764\ufe0f " + support_text
+
+        self._support_text_label = tk.Label(
+            support, text=support_text + " ",
+            bg=t["bg_main"], fg=t["muted"], font=(FONT, 9), cursor="hand2",
+        )
+        self._support_text_label.pack(side="left")
+        parts.append(self._support_text_label)
+
+        if self._money_photo is not None:
+            self._support_money_label = tk.Label(
+                support, image=self._money_photo, bg=t["bg_main"], cursor="hand2",
             )
-        support.grid(row=9, column=0, columnspan=3, sticky="e", pady=(8, 0))
-        support.bind("<Button-1>", lambda event: self._open_support())
+            self._support_money_label.pack(side="left")
+            parts.append(self._support_money_label)
 
-        def on_support_enter(e):
-            if self._heart_photo_hover is not None:
-                support.configure(image=self._heart_photo_hover)
-            support.configure(fg=t["green"], font=(FONT, 9, "bold"))
+        def apply_hover():
+            if self._support_heart_label is not None and self._heart_photo_hover is not None:
+                self._support_heart_label.configure(image=self._heart_photo_hover)
+            if self._support_money_label is not None and self._money_photo_hover is not None:
+                self._support_money_label.configure(image=self._money_photo_hover)
+            self._support_text_label.configure(fg=t["green"], font=(FONT, 9, "bold"))
 
-        def on_support_leave(e):
-            if self._heart_photo is not None:
-                support.configure(image=self._heart_photo)
-            support.configure(fg=t["muted"], font=(FONT, 9))
+        def apply_normal():
+            if self._support_heart_label is not None and self._heart_photo is not None:
+                self._support_heart_label.configure(image=self._heart_photo)
+            if self._support_money_label is not None and self._money_photo is not None:
+                self._support_money_label.configure(image=self._money_photo)
+            self._support_text_label.configure(fg=t["muted"], font=(FONT, 9))
 
-        support.bind("<Enter>", on_support_enter)
-        support.bind("<Leave>", on_support_leave)
+        def reset_hover():
+            self._support_leave_job = None
+            try:
+                x, y = support.winfo_pointerxy()
+                under = support.winfo_containing(x, y)
+            except (KeyError, tk.TclError):
+                under = None
+            if under is not None and self._is_descendant(under, support):
+                return
+            apply_normal()
+
+        def on_support_enter(event):
+            if self._support_leave_job is not None:
+                try:
+                    support.after_cancel(self._support_leave_job)
+                except tk.TclError:
+                    pass
+                self._support_leave_job = None
+            apply_hover()
+
+        def on_support_leave(event):
+            if self._support_leave_job is not None:
+                try:
+                    support.after_cancel(self._support_leave_job)
+                except tk.TclError:
+                    pass
+            self._support_leave_job = support.after(15, reset_hover)
+
+        targets = [support] + parts
+        for widget in targets:
+            widget.bind("<Button-1>", lambda event: self._open_support())
+            widget.bind("<Enter>", on_support_enter)
+            widget.bind("<Leave>", on_support_leave)
+
+    @staticmethod
+    def _is_descendant(widget, ancestor):
+        current = widget
+        while current is not None:
+            if current is ancestor:
+                return True
+            current = getattr(current, "master", None)
+        return False
 
     def _open_support(self):
         try:
@@ -353,10 +419,11 @@ class MainWindow(tk.Toplevel):
         )
         return menu
 
-    def _load_heart(self, height=16):
+    def _load_asset_image(self, relative_path, height):
+        """Загружает PNG из assets и масштабирует по высоте с сохранением пропорций."""
         if Image is None or ImageTk is None:
             return None
-        path = get_resource_path("assets/support_heart.png")
+        path = get_resource_path(relative_path)
         if not os.path.exists(path):
             return None
         try:
@@ -367,6 +434,9 @@ class MainWindow(tk.Toplevel):
             return ImageTk.PhotoImage(image)
         except (OSError, ValueError):
             return None
+
+    def _load_heart(self, height=16):
+        return self._load_asset_image("assets/support_heart.png", height)
 
     def _load_logo(self, height):
         if Image is None or ImageTk is None:
